@@ -4,20 +4,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Nearby Notices{% endblock %}</title>
-<link rel="stylesheet" href="/static/style.css?v=14">
+<meta name="description" content="Public notices near you in plain English: road closures, planning, environment and energy, with food hygiene ratings on the map. Independent, not an official service.">
+<meta name="theme-color" content="#102326">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nearby Notices">
+<meta property="og:title" content="{{ self.title() }}">
+<meta property="og:description" content="Public notices near you, in plain English. Road closures, planning, environment and energy notices, with food hygiene ratings on the map.">
+<meta property="og:image" content="https://nearbynotices.co.uk/static/art/share.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Nearby Notices: a drawn town with coloured pins for road, planning, environment and energy notices">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/static/style.css?v=78">
 <link rel="icon" href="/static/favicon.ico" sizes="any">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
 {% block head %}{% endblock %}
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
 <header class="site">
   <div class="wrap">
-    <a class="brand" href="/"><img src="/static/logo-header.svg" alt="" width="38" height="38">Nearby Notices</a>
+    <a class="brand" href="/" aria-label="Nearby Notices, home"><img class="brand-icon" src="/static/logo-header.svg" alt="" width="38" height="38"><img class="brand-word" src="/static/art/wordmark.webp?v=6" alt="" width="600" height="102"></a>
     <nav><a href="/about">About</a><a href="/privacy">Privacy</a></nav>
   </div>
 </header>
-<div class="phase"><div class="wrap"><span class="tag-phase">Independent</span><span class="phase-text">Not an official service. Public information from government sources, made easier to read. Always check the original.</span></div></div>
+{% block phase %}<div class="phase"><div class="wrap"><span class="tag-phase">Independent</span><span class="phase-text">Not an official service. Public information from government sources, made easier to read. Always check the original.</span></div></div>{% endblock %}
 <main>
 {% block hero %}{% endblock %}
 <div class="wrap page">
@@ -27,7 +37,7 @@
 <footer>
   <div class="wrap">
     <p class="disclaimer">{{ disclaimer }}</p>
-    <p class="small">Sources: public notices from The Gazette (Open Government Licence v3); food hygiene ratings from the Food Standards Agency's open data; place lookup from postcodes.io (ONS and Ordnance Survey open data); map from OpenStreetMap contributors. No cookies. Nothing you type is stored. Built with an AI coding assistant under the author's direction, in the author's own time.</p>
+    <p class="small">Sources: public notices from The Gazette (Open Government Licence v3); food hygiene ratings from the Food Standards Agency's open data; flood alerts, warnings and flood maps from the Environment Agency, SEPA and Natural Resources Wales; place lookup from postcodes.io (ONS and Ordnance Survey open data); map from OpenStreetMap contributors. No cookies. Nothing you type is stored. Built with an AI coding assistant under the author's direction, in the author's own time.</p>
   </div>
 </footer>
 <script src="/static/progress.js?v=2" defer></script>

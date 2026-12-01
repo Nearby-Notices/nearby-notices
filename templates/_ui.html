@@ -4,3 +4,18 @@
 {% macro tag(g) -%}
 <span class="tag tag-{{ g }}">{{ icon(g) }}{{ group_name(g) }}</span>
 {%- endmacro %}
+{# Small line icons for the notice cards (16 by 16, stroked like the kind icons, drawn here so no icon library loads). #}
+{% set glyphs = {
+  "where": "M8 14.5s4.8-4.3 4.8-8.1A4.8 4.8 0 0 0 3.2 6.4C3.2 10.2 8 14.5 8 14.5zM8 8.3a1.9 1.9 0 1 0 0-3.8 1.9 1.9 0 0 0 0 3.8z",
+  "dates": "M2.5 3.5h11v10h-11zM2.5 6.5h11M5.5 2v3M10.5 2v3",
+  "say": "M2.5 3h11v7.5H7.2L4.5 13v-2.5h-2z",
+  "summary": "M2.5 3h11v7.5H7.2L4.5 13v-2.5h-2zM5 5.8h6M5 8h4",
+  "ext": "M9.5 2.5h4v4M13.5 2.5 7.5 8.5M12 9.5v4H2.5V4h4",
+  "map": "M1.5 3.6l4.2-1.6 4.6 1.8 4.2-1.6v10.2l-4.2 1.6-4.6-1.8-4.2 1.6zM5.7 2v10.2M10.3 3.8V14",
+  "doc": "M4 1.5h5.5l3 3v10H4zM9.5 1.5v3h3M6 8h4M6 11h4",
+  "yes": "M3 8.5l3 3 7-7",
+  "no": "M4.5 4.5l7 7M11.5 4.5l-7 7"
+} %}
+{% macro glyph(name) -%}
+<svg class="glyph" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="{{ glyphs[name] }}"/></svg>
+{%- endmacro %}

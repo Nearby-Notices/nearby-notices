@@ -1,11 +1,29 @@
 {% extends "base.html" %}
 {% from "_ui.html" import tag with context %}
+{% block body_class %}home{% endblock %}
+{% block head %}<link rel="preload" as="image" href="/static/art/brand-1099.webp?v=6" imagesrcset="/static/art/brand-760.webp?v=6 760w, /static/art/brand-1099.webp?v=6 1099w" imagesizes="(max-width: 60rem) 94vw, 880px">{% endblock %}
 {% block hero %}
-<section class="hero-band">
+<section class="brand-band">
 <div class="wrap">
+<div class="brand-stage">
+  <img class="brand-big" src="/static/art/brand-1099.webp?v=6" srcset="/static/art/brand-760.webp?v=6 760w, /static/art/brand-1099.webp?v=6 1099w" sizes="(max-width: 60rem) 94vw, 1010px"
+       alt="Nearby Notices" width="1099" height="505" fetchpriority="high" decoding="async">
+  <div class="fake-notices" aria-hidden="true">
+    <svg class="fn-wires" viewBox="0 0 100 100" preserveAspectRatio="none">
+      <polyline points="15,30 22,30 28.9,44.7" /><polyline points="15,68 26,68 34.1,47" />
+      <polyline points="85,30 72,30 65,47.8" /><polyline points="85,70 80,70 75.1,53.6" />
+    </svg>
+    <span class="fn-dot" style="left:28.9%;top:44.7%"></span><span class="fn-dot" style="left:34.1%;top:47%"></span>
+    <span class="fn-dot" style="left:65%;top:47.8%"></span><span class="fn-dot" style="left:75.1%;top:53.6%"></span>
+    <div class="fn fn-left fn-roads" style="top:30%"><p class="fn-band">Road closure<span>0.3 mi</span></p><p class="fn-title"></p><p class="fn-lines"><i style="width:92%"></i><i style="width:100%"></i><i style="width:74%"></i></p></div>
+    <div class="fn fn-left fn-planning" style="top:68%"><p class="fn-band">Planning application<span>0.5 mi</span></p><p class="fn-title"></p><p class="fn-lines"><i style="width:100%"></i><i style="width:84%"></i><i style="width:60%"></i></p></div>
+    <div class="fn fn-right fn-environment" style="top:30%"><p class="fn-band">Environmental permit<span>1.2 mi</span></p><p class="fn-title"></p><p class="fn-lines"><i style="width:88%"></i><i style="width:100%"></i><i style="width:70%"></i></p></div>
+    <div class="fn fn-right fn-energy" style="top:70%"><p class="fn-band">Wind farm consent<span>2.4 mi</span></p><p class="fn-title"></p><p class="fn-lines"><i style="width:96%"></i><i style="width:78%"></i><i style="width:90%"></i></p></div>
+  </div>
+</div>
 <div class="hero-text">
   <h1>Find public information near you</h1>
-  <p class="lead">Road closures, parking changes, planning and environmental notices are published by councils and public bodies in legal language. Enter a postcode or a town to see every one near you, each with a simple summary and a link to the original. The map can also show food hygiene ratings.</p>
+  <p class="lead">Road closures, parking changes, planning and environmental notices are published by councils and public bodies in legal language. Enter a postcode or a town to see every one near you, each with a simple summary and a link to the original. The map can also show food hygiene ratings, flood alerts and areas at risk of flooding.</p>
 </div>
 {% if error %}<div class="error-summary" role="alert"><h2>There is a problem</h2><p>{{ error }}</p></div>{% endif %}
 <form action="/search" method="get" class="search-panel">
@@ -55,14 +73,23 @@
   });
 })();
 </script>
+<section class="steps" aria-labelledby="steps-title">
+  <h2 id="steps-title">How it works</h2>
+  <ol class="step-grid">
+    <li class="step"><img src="/static/art/step-search.webp" alt="" width="160" height="160" loading="lazy" decoding="async"><div><span class="step-n">1</span><h3>Type a postcode or a town</h3><p>Choose how far around it to look, and how far back.</p></div></li>
+    <li class="step"><img src="/static/art/step-gather.webp" alt="" width="160" height="160" loading="lazy" decoding="async"><div><span class="step-n">2</span><h3>Every notice near it</h3><p>All the notices published in The Gazette for that area in the time you chose, on a map and in a list.</p></div></li>
+    <li class="step"><img src="/static/art/step-simplify.webp" alt="" width="160" height="160" loading="lazy" decoding="async"><div><span class="step-n">3</span><h3>A simple summary of each</h3><p>Checked against the notice sentence by sentence, with a link to the original.</p></div></li>
+  </ol>
+</section>
 <section class="covers" aria-labelledby="covers-title">
   <h2 id="covers-title">What it covers</h2>
   <ul class="cover-grid">
-    <li class="cover">{{ tag('roads') }}<p>Closures, parking and waiting, speed limits, one-way orders</p></li>
-    <li class="cover">{{ tag('planning') }}<p>Applications, orders, stopping-up of roads for development</p></li>
-    <li class="cover">{{ tag('environment') }}<p>Permits, smoke control, drainage, forestry</p></li>
-    <li class="cover">{{ tag('energy') }}<p>Electricity and pipeline notices</p></li>
-    <li class="cover cover-food"><span class="tag tag-food"><span class="dot dot-good"></span>Food hygiene</span><p>Food Standards Agency ratings for cafes, restaurants, shops and takeaways, shown on the map</p></li>
+    <li class="cover"><img src="/static/art/kind-roads.webp" alt="" width="96" height="96" loading="lazy" decoding="async"><div>{{ tag('roads') }}<p>Closures, parking and waiting, speed limits, one-way orders</p></div></li>
+    <li class="cover"><img src="/static/art/kind-planning.webp" alt="" width="96" height="96" loading="lazy" decoding="async"><div>{{ tag('planning') }}<p>Applications, orders, stopping-up of roads for development</p></div></li>
+    <li class="cover"><img src="/static/art/kind-environment.webp" alt="" width="96" height="96" loading="lazy" decoding="async"><div>{{ tag('environment') }}<p>Permits, smoke control, drainage, forestry</p></div></li>
+    <li class="cover"><img src="/static/art/kind-energy.webp" alt="" width="96" height="96" loading="lazy" decoding="async"><div>{{ tag('energy') }}<p>Electricity and pipeline notices</p></div></li>
+    <li class="cover cover-flood"><img src="/static/art/kind-flood.webp" alt="" width="96" height="96" loading="lazy" decoding="async"><div><span class="tag tag-flood"><svg class="icon icon-waves" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M1.5 6c1.2 0 1.2-1 2.4-1s1.2 1 2.4 1 1.2-1 2.4-1 1.2 1 2.4 1 1.2-1 2.4-1M1.5 10.5c1.2 0 1.2-1 2.4-1s1.2 1 2.4 1 1.2-1 2.4-1 1.2 1 2.4 1 1.2-1 2.4-1"/></svg>Flood alerts</span><p>Flood alerts and warnings in force near the place, and the areas at risk of flooding, from the Environment Agency, SEPA and Natural Resources Wales</p></div></li>
+    <li class="cover cover-food"><img src="/static/art/kind-food.webp" alt="" width="96" height="96" loading="lazy" decoding="async"><div><span class="tag tag-food"><span class="dot dot-good"></span>Food hygiene</span><p>Food Standards Agency ratings for cafes, restaurants, shops and takeaways, shown on the map</p></div></li>
   </ul>
   <p class="small">It does not cover notices about people (insolvency, estates, appointments), by design. Each simple summary is written by an AI model from the notice and checked against it, sentence by sentence; anything the notice does not support is left out.</p>
 </section>

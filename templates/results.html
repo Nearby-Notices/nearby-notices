@@ -2,23 +2,91 @@
 {% from "_card.html" import card with context %}
 {% from "_ui.html" import icon with context %}
 {% block title %}Notices near {{ place.name }}{% endblock %}
-{% block body %}
-<p class="crumb"><a href="/">New search</a></p>
-<div class="results-head">
-  <div>
-    <h1>Notices near {{ place.name }}</h1>
-    <p class="caption">Within {{ distance_label }} of {{ place.postcode }}, published in {{ since_label }}, newest first. {{ results|length }} notice{{ '' if results|length == 1 else 's' }}.</p>
+{% block body_class %}results view-{{ view }}{% endblock %}
+{% block hero %}
+{% set q = "?place=" ~ (place.query|urlencode) ~ "&distance=" ~ distance ~ "&unit=" ~ unit ~ "&since=" ~ since %}
+<section class="search-bar" aria-labelledby="results-title">
+<div class="wrap">
+  <a class="sb-back" href="/">New search</a>
+  <div class="sb-row">
+    <div class="sb-title">
+      <h1 id="results-title">Notices near {{ place.name }}</h1>
+      <p class="sb-sub"><strong>{{ results|length }} notice{{ '' if results|length == 1 else 's' }}</strong> within {{ distance_label }} of {{ place.postcode }}, published in {{ since_label }}, newest first</p>
+      <p class="sb-phase"><span class="tag-phase">Independent</span><span>Not an official service. Public information from government sources,<br>
+        made easier to read. Always check the original.</span></p>
+    </div>
   </div>
+</div>
+</section>
+{% endblock %}
+{% block phase %}{% endblock %}
+{% block body %}
+{% set q = "?place=" ~ (place.query|urlencode) ~ "&distance=" ~ distance ~ "&unit=" ~ unit ~ "&since=" ~ since %}
+{% macro refine_controls() %}
+<div class="tools-right">
   <form action="/search" method="get" class="refine">
     <input type="hidden" name="place" value="{{ place.query }}">
     <input type="hidden" name="view" value="{{ view }}">
-    <label for="distance">Within</label>
+    <span class="refine-box"><label for="distance">Within</label>
     <select class="select" id="distance" name="distance" onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()">{% for d in units[unit].choices %}<option value="{{ d }}" {% if d == distance %}selected{% endif %}>{{ d }}</option>{% endfor %}</select>
-    <select class="select" id="unit" name="unit" aria-label="Unit of distance" onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()">{% for u, spec in units.items() %}<option value="{{ u }}" {% if u == unit %}selected{% endif %}>{{ spec.name }}</option>{% endfor %}</select>
-    <label for="since" class="refine-gap">Published in</label>
-    <select class="select" id="since" name="since" onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()">{% for d, label in since_choices.items() %}<option value="{{ d }}" {% if d == since %}selected{% endif %}>{{ label[4:]|capitalize }}</option>{% endfor %}</select>
+    <select class="select" id="unit" name="unit" aria-label="Unit of distance" onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()">{% for u, spec in units.items() %}<option value="{{ u }}" {% if u == unit %}selected{% endif %}>{{ spec.name }}</option>{% endfor %}</select></span>
+    <span class="refine-box"><label for="since">Published in</label>
+    <select class="select" id="since" name="since" onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()">{% for d, label in since_choices.items() %}<option value="{{ d }}" {% if d == since %}selected{% endif %}>{{ label[4:]|capitalize }}</option>{% endfor %}</select></span>
   </form>
+  <nav class="viewtoggle" aria-label="View"><a href="{{ q }}&view=map" {% if view == 'map' %}class="on" aria-current="page"{% endif %}>Map</a><a href="{{ q }}&view=all" {% if view == 'all' %}class="on" aria-current="page"{% endif %}>List</a><a href="{{ q }}&view=grouped" {% if view == 'grouped' %}class="on" aria-current="page"{% endif %}>Grouped</a></nav>
 </div>
+{% endmacro %}
+{% if place.lat is not none %}
+<div class="flood-banner" id="flood-banner" hidden></div>
+<script>
+// Flood alerts and warnings in force near this place, from the place's own nation's flood warning service (/floods).
+// Asked for after the page has loaded, so the search is never slowed by it. The map draws the areas from the same answer.
+(function () {
+  var box = document.getElementById('flood-banner');
+  var esc = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+  var MEANS = {1: 'Severe flooding. Danger to life.', 2: 'Flooding is expected. Act now.', 3: 'Flooding is possible. Be prepared.'};
+  var LEVEL = {1: 'Severe flood warning', 2: 'Flood warning', 3: 'Flood alert'};
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var when = function (iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(iso || ''));
+    return m ? 'raised ' + m[4] + ':' + m[5] + ', ' + (+m[3]) + ' ' + MONTHS[+m[2] - 1] : '';
+  };
+  var WAVES = '<svg class="fb-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 12c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2 2.5-2 4-2M4 18c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2 2.5-2 4-2M4 24c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2 2.5-2 4-2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+  var q = 'lat={{ place.lat }}&lon={{ place.lon }}&distance={{ distance }}&unit={{ unit }}&country={{ (place.country or '')|urlencode }}';
+  fetch('/floods?' + q).then(function (r) { return r.json(); }).then(function (d) {
+    window.nnFloods = d;
+    document.dispatchEvent(new CustomEvent('nn-floods', {detail: d}));
+    if (d.items && d.items.length) {
+      var top = d.items[0].level;
+      var row = function (i) {
+        return '<li><span class="fb-dot fb-dot-' + i.level + '" title="' + esc(i.label) + '"></span><span class="fb-area"><a href="' + esc(i.url) + '" rel="noopener" target="_blank">' + esc(i.area) + '</a>' +
+               '<span class="fb-meta">' + esc(i.label) + (i.river ? ', ' + esc(i.river) : '') + (when(i.raised) ? ', ' + when(i.raised) : '') + '</span></span></li>';
+      };
+      var first = d.items.slice(0, 3).map(row).join(''), rest = d.items.slice(3).map(row).join('');
+      box.className = 'flood-banner flood-' + top;
+      box.innerHTML =
+        '<div class="fb-side">' + WAVES + '</div>' +
+        '<div class="fb-main"><p class="fb-level">' + LEVEL[top] + (d.count > 1 ? ' <span class="fb-count">' + d.count + ' in force</span>' : '') + '</p>' +
+        '<p class="fb-means">' + MEANS[top] + '</p>' +
+        '<p class="fb-source">Within {{ distance_label }} of {{ place.postcode }}. From ' + esc(d.source) + '; check its page before you act.</p></div>' +
+        '<ul class="fb-areas">' + first + (rest ? '<li class="fb-more"><details><summary>' + (d.items.length - 3) + ' more</summary><ul>' + rest + '</ul></details></li>' : '') + '</ul>';
+      box.hidden = false;
+    } else if (d.note) {
+      box.className = 'flood-banner flood-note';
+      box.innerHTML = '<div class="fb-main"><p class="fb-means">' + esc(d.note) + '</p></div>';
+      box.hidden = false;
+    }
+  }).catch(function () { /* no banner when the flood service cannot be reached; the page works as before */ });
+})();
+</script>
+{% endif %}
+{% if not results %}
+<div class="results-tools">{{ refine_controls() }}</div>
+<div class="empty-state"><img src="/static/art/empty-map.webp" alt="" width="160" height="160" decoding="async">
+<div><h2>No notices found here</h2><p class="empty">No notices in the covered categories were published in {{ since_label }} within {{ distance_label }}. Try a longer time or a wider distance.</p></div></div>
+{% else %}
+{% set kind_counts = {} %}{% for r in results %}{% if r.kind %}{% set _ = kind_counts.update({r.kind: kind_counts.get(r.kind, 0) + 1}) %}{% endif %}{% endfor %}
+{% macro hints() %}
 {% set first = [pending_ids|length, first_summaries]|min %}
 <div class="progress progress-reading" id="reading" role="status" {% if not pending_ids %}hidden{% endif %}>
   <p class="progress-label" id="reading-label" aria-live="polite">Writing simple summaries: 0 of {{ first }} ready</p>
@@ -26,39 +94,48 @@
   <p class="progress-note">Several are written at once, each checked against its notice. More are written as you scroll, and each card updates as soon as its summary is ready.</p>
 </div>
 
-{% if not results %}
-<p class="empty">No notices in the covered categories were published in {{ since_label }} within {{ distance_label }}. Try a longer time or a wider distance.</p>
-{% else %}
 {% set present = [] %}{% for g in order %}{% if counts[g] %}{% set _ = present.append(g) %}{% endif %}{% endfor %}
 {% if present|length == 1 and since < 365 %}
 {% set longer = (since_choices.keys()|select(">", since)|list)[0] %}
 <p class="empty" id="one-kind">{% if present[0] == "roads" %}All {{ results|length }} notices here are road and transport orders, which make up most of what The Gazette publishes. Planning, environment and energy notices are rarer, so a longer time often finds them: {% else %}All {{ results|length }} notices here are {{ group_name(present[0])|lower }} notices. A longer time may find other kinds: {% endif %}<a href="?place={{ place.query|urlencode }}&distance={{ distance }}&unit={{ unit }}&since={{ longer }}&view={{ view }}">search {{ since_choices[longer] }}</a>.</p>
 {% endif %}
-<nav class="filters" aria-label="Filter by kind">
-  <button class="chip active" data-group="all">All <span>({{ results|length }})</span></button>
-  {% for g in order %}{% if counts[g] %}<button class="chip chip-{{ g }}" data-group="{{ g }}">{{ icon(g) }}{{ group_name(g) }} <span>({{ counts[g] }})</span></button>{% endif %}{% endfor %}
-  {% set q = "?place=" ~ (place.query|urlencode) ~ "&distance=" ~ distance ~ "&unit=" ~ unit ~ "&since=" ~ since %}
-  <span class="viewtoggle" role="group" aria-label="View"><a href="{{ q }}&view=all" {% if view == 'all' %}class="on" aria-current="page"{% endif %}>List</a><a href="{{ q }}&view=grouped" {% if view == 'grouped' %}class="on" aria-current="page"{% endif %}>Grouped</a><a href="{{ q }}&view=map" {% if view == 'map' %}class="on" aria-current="page"{% endif %}>Map</a></span>
-</nav>
-
-{% set kind_counts = {} %}{% for r in results %}{% if r.kind %}{% set _ = kind_counts.update({r.kind: kind_counts.get(r.kind, 0) + 1}) %}{% endif %}{% endfor %}
-{% if kind_counts|length > 1 %}
-<nav class="filters kind-filters" aria-label="Filter by kind of notice">
-  <span class="small muted">Kind:</span>
-  <button class="chip kind-chip active" data-kind="all">Any</button>
-  {% for k, n in kind_counts|dictsort(by='value', reverse=true) %}<button class="chip kind-chip" data-kind="{{ k }}">{{ k|capitalize }} <span>({{ n }})</span></button>{% endfor %}
-</nav>
-{% endif %}
-
+{% endmacro %}
+{% macro filter_bar() %}
+<div class="filters" role="group" aria-label="Show only">
+  <div class="chip-set">
+  <button class="chip active" data-group="all">All <span>{{ results|length }}</span></button>
+  {% for g in order %}{% if counts[g] %}<button class="chip chip-{{ g }}" data-group="{{ g }}"><span class="chip-dot"></span>{{ group_name(g) }} <span>{{ counts[g] }}</span></button>{% endif %}{% endfor %}
+  </div>
+  {% if kind_counts|length > 1 %}
+  <label class="kind-pick"><span class="visually-hidden">Kind of notice</span>
+    <select class="select" id="kind-select">
+      <option value="all">Any kind of notice</option>
+      {% for k, n in kind_counts|dictsort(by='value', reverse=true) %}<option value="{{ k }}">{{ k|capitalize }} ({{ n }})</option>{% endfor %}
+    </select></label>
+  {% endif %}
+</div>
+{% endmacro %}
+<div class="results-tools">
+{{ filter_bar() }}
+{{ refine_controls() }}
+</div>
 {% if view == 'map' %}
-<div class="map-layout"><div class="map-col">
+<div class="map-layout">
+<div class="map-col">
 <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
 <div id="map" class="map" role="region" aria-label="Map of notices"></div>
+<div class="map-panel" aria-label="Map layers">
+<p class="map-panel-title">Layers</p>
 <div class="food-controls">
   <label><input type="checkbox" id="food-on" checked> Food hygiene ratings</label>
   <label id="food-poor-label" hidden><input type="checkbox" id="food-poor"> Only poor ratings</label>
-  <span class="food-key" id="food-key" hidden><span class="dot dot-good"></span>Good (4 to 5, Pass) <span class="dot dot-fair"></span>Satisfactory (3) <span class="dot dot-poor"></span>Poor (0 to 2, Improvement Required) <span class="dot dot-other"></span>Awaiting inspection or exempt</span>
+  <span class="food-key" id="food-key" hidden title="Good: 4 or 5, or Pass in Scotland. Poor: 0 to 2, or Improvement Required in Scotland."><span class="dot dot-good"></span>Good <span class="dot dot-fair"></span>Satisfactory <span class="dot dot-poor"></span>Poor <span class="dot dot-other"></span>Not yet rated</span>
   <span class="small muted" id="food-status" aria-live="polite"></span>
+</div>
+<div class="food-controls flood-controls">
+  <label><input type="checkbox" id="flood-risk"> Flood risk areas</label>
+  <span class="food-key" id="flood-key" hidden><span class="swatch swatch-risk"></span>Land that could flood from rivers or the sea</span>
+  <span class="small muted" id="flood-status" aria-live="polite"></span>
 </div>
 <ul class="map-legend" aria-label="Map key">
   {% for g in order %}{% if counts[g] %}<li><span class="pin pin-{{ g }}">{{ icon(g) }}</span>{{ group_name(g) }}</li>{% endif %}{% endfor %}
@@ -68,6 +145,7 @@
 <p class="small muted">Pins that would sit on top of each other are spread in a ring around their shared point, each joined to it by a short line. Zoom in to separate them.</p>
 <p class="small muted">Each pin sits at the nearest postcode the notice is filed under. For a council order that is often the council's address rather than the street affected; the notice itself names the places. A notice made under Scottish or Northern Irish law is shown only for places in that country, even when it is also filed under an office elsewhere. The circle is your chosen distance. Map tiles come from OpenStreetMap, so opening this view means your browser requests them from OpenStreetMap's servers. Map data &copy; OpenStreetMap contributors.</p>
 </details>
+</div>
 <script src="/static/vendor/leaflet/leaflet.js"></script>
 <script>
 (function () {
@@ -114,6 +192,9 @@
     });
   };
   var map = L.map('map', {scrollWheelZoom: false});
+  // The map fills a pane whose size settles after the page's type and layout load: measure again whenever it changes.
+  if ('ResizeObserver' in window) { new ResizeObserver(function () { map.invalidateSize(); }).observe(document.getElementById('map')); }
+  window.addEventListener('load', function () { map.invalidateSize(); });
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'}).addTo(map);
   var esc = function (s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
   var names = {{ names|tojson }};
@@ -167,7 +248,10 @@
     if (!foodOn.checked || !foodItems) { return; }
     var list = foodPoor.checked ? foodItems.filter(function (f) { return f.band === 'poor'; }) : foodItems;
     foodLayer = L.layerGroup(list.map(function (f) {
-      return L.circleMarker([f.lat, f.lon], {renderer: dots, radius: 6, weight: 1, color: '#fff', fillColor: colours[f.band], fillOpacity: 0.9})
+      // Food dots are small and soft so the notice pins stay the first thing seen; a poor rating stays strong.
+      var poor = f.band === 'poor';
+      return L.circleMarker([f.lat, f.lon], {renderer: dots, radius: poor ? 5.5 : 4.5, weight: 1, color: '#fff', fillColor: colours[f.band],
+                                             fillOpacity: poor ? 0.95 : (f.band === 'other' ? 0.45 : 0.7)})
         .bindPopup(foodPopup(f), {maxWidth: 280});
     })).addTo(map);
     foodCount();
@@ -226,6 +310,48 @@
   foodPoor.addEventListener('change', drawFood);
   if (centre[0] === null) { document.querySelector('.food-controls').hidden = true; } else if (foodOn.checked) { foodToggle(); }
 
+  // Flood alerts and warnings: each area in force is outlined in its level's colour (from the same answer as the banner).
+  map.createPane('floods'); map.getPane('floods').style.zIndex = 420;
+  var FLOOD_COLOUR = {1: '#8b0000', 2: '#c62828', 3: '#d97706'}, floodStatus = document.getElementById('flood-status');
+  var drawFloods = function (d) {
+    var shown = 0;
+    (d.items || []).forEach(function (i) {
+      if (!i.outline) { return; }
+      L.geoJSON(i.outline, {pane: 'floods', style: {color: FLOOD_COLOUR[i.level], weight: 2, fillOpacity: 0.12, dashArray: i.level === 3 ? '6 4' : null}})
+        .bindPopup('<div class="popup"><span class="flood-tag flood-tag-' + i.level + '">' + esc(i.label) + '</span><p class="popup-title">' + esc(i.area) + '</p>' +
+                   '<p class="popup-meta">' + esc(short(i.message, 260)) + '</p><p class="popup-links"><a href="' + esc(i.url) + '" rel="noopener" target="_blank">' + esc(i.source) + '</a></p></div>', {maxWidth: 300})
+        .addTo(map);
+      shown += 1;
+    });
+    if (!d.items || !d.items.length) {
+      floodStatus.textContent = d.note ? '' : 'No flood alerts or warnings in force within {{ distance_label }}' + (d.source ? ' (' + d.source + ')' : '') + '.';
+    } else if (shown) {
+      map.attributionControl.addAttribution('Flood warnings: ' + esc(d.source));
+    }
+  };
+  if (window.nnFloods) { drawFloods(window.nnFloods); } else { document.addEventListener('nn-floods', function (e) { drawFloods(e.detail); }); }
+  // Flood risk: the planning flood map of the place's own nation, off until switched on. Scotland's map only draws
+  // when zoomed in to street level, so until then the page says so.
+  var country = {{ (place.country or 'England')|tojson }}, riskLayer = null, riskOn = document.getElementById('flood-risk');
+  var RISK = {
+    'England': {url: 'https://environment.data.gov.uk/spatialdata/flood-map-for-planning-flood-zones/wms', opts: {layers: 'Flood_Zones_2_3_Rivers_and_Sea'}, credit: 'Flood zones: Environment Agency', minZoom: 0},
+    'Wales': {url: 'https://datamap.gov.wales/geoserver/inspire-nrw/wms', opts: {layers: 'inspire-nrw:FloodMapforPlanningFloodZones2and3'}, credit: 'Flood zones: Natural Resources Wales', minZoom: 0},
+    'Scotland': {url: 'https://map.sepa.org.uk/server/services/Open/Flood_Maps/MapServer/WMSServer', opts: {layers: 'River_Flooding_Medium_Likelihood22646,Coastal_Flooding_Medium_Likelihood21859', version: '1.3.0', crs: L.CRS.EPSG4326}, credit: 'Flood maps: SEPA', minZoom: 13}
+  }[country];
+  var riskHint = function () {
+    if (!riskOn.checked || !RISK) { return; }
+    floodStatus.textContent = map.getZoom() < RISK.minZoom ? 'Zoom in to see the flood risk areas.' : '';
+  };
+  if (!RISK) { document.querySelector('.flood-controls label').hidden = true; }
+  riskOn.addEventListener('change', function () {
+    document.getElementById('flood-key').hidden = !riskOn.checked;
+    if (riskOn.checked && RISK) {
+      riskLayer = riskLayer || L.tileLayer.wms(RISK.url, Object.assign({format: 'image/png', transparent: true, opacity: 0.55, minZoom: RISK.minZoom, attribution: RISK.credit}, RISK.opts));
+      riskLayer.addTo(map); riskHint();
+    } else if (riskLayer) { map.removeLayer(riskLayer); floodStatus.textContent = ''; }
+  });
+  map.on('zoomend', riskHint);
+
   // Zoomed out past the search circle: offer the next distance that covers what is on screen. A button, not an
   // automatic search, because a wider search can take half a minute and reloads the page under the reader.
   var choices = {{ units[unit].choices|tojson }}, unitM = {{ units[unit].metres }}, unitName = {{ units[unit].name|tojson }};
@@ -254,6 +380,26 @@
     });
   }
 
+  // An entry and its pin answer each other: pointing at an entry lifts its pin; opening a pin brings its entry into view.
+  var hot = null;
+  var pinOf = function (id) { var mk = window.nnMarkers[id], el = mk && mk.marker.getElement(); return el && el.querySelector('.pin'); };
+  document.addEventListener('mouseover', function (e) {
+    var c = e.target.closest && e.target.closest('.card'), p = c && pinOf(c.id.slice(1));
+    if (p === hot) { return; }
+    if (hot) { hot.classList.remove('hot'); }
+    hot = p || null;
+    if (hot) { hot.classList.add('hot'); }
+  });
+  Object.keys(window.nnMarkers).forEach(function (id) {
+    window.nnMarkers[id].marker.on('click', function () {
+      var c = document.getElementById('n' + id), list = document.getElementById('list-col');
+      if (!c || !list) { return; }
+      document.querySelectorAll('.card.picked').forEach(function (x) { x.classList.remove('picked'); });
+      c.classList.add('picked');
+      list.scrollTo({top: c.offsetTop - list.offsetTop - 8, behavior: 'smooth'});
+    });
+  });
+
   // "Show on map" on a card in the side list: bring its pin into view and open it.
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('.show-on-map');
@@ -269,6 +415,9 @@
 </script>
 </div><div class="list-col" id="list-col" aria-label="Notices on this map">
 {% endif %}
+{% if view != 'map' %}<div class="entries-wrap">{% endif %}
+{{ hints() }}
+<div class="entries">
 
 {% if view == 'grouped' %}
   {% for g, items in grouped %}
@@ -280,7 +429,8 @@
 {% else %}
   {% for r in results %}{{ card(r) }}{% endfor %}
 {% endif %}
-{% if view == 'map' %}</div></div>{% endif %}
+</div>
+{% if view == 'map' %}</div></div>{% else %}</div>{% endif %}
 {% endif %}
 <script>
 (function () {
@@ -301,13 +451,8 @@
   });
   // Kinds come from the simple summary where there is one, and otherwise from a small model trained on the service's
   // own summaries (nearby_notices/kinds.py), so every notice can be filtered by kind before it has been read.
-  document.querySelectorAll('.kind-chip').forEach(function (b) {
-    b.addEventListener('click', function () {
-      currentKind = b.dataset.kind;
-      document.querySelectorAll('.kind-chip').forEach(function (c) { c.classList.toggle('active', c === b); });
-      applyFilter();
-    });
-  });
+  var kindSelect = document.getElementById('kind-select');
+  if (kindSelect) { kindSelect.addEventListener('change', function () { currentKind = kindSelect.value; applyFilter(); }); }
 
   // Notices still being read: ask the server which are ready and swap each card in place. No page reload,
   // so the map, the chosen filter, open notices and the scroll position all stay where they are.

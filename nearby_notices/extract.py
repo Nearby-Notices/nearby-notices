@@ -21,11 +21,21 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
-import litellm
-
 from . import config
 
-litellm.suppress_debug_info = True
+
+def _litellm():
+    """The model library, imported on first use. It takes about ten seconds to import on half a processor, so a
+    cold start that imported it up front kept the first visitor waiting; app.py loads it in the background instead."""
+    import litellm
+
+    litellm.suppress_debug_info = True
+    return litellm
+
+
+def preload() -> None:
+    """Import the model library ahead of the first summary, off the request path (called in a thread at startup)."""
+    _litellm()
 
 KINDS = ("road closure", "parking or waiting restriction", "speed limit", "one way or turning restriction",
          "footpath or bridleway", "planning application", "planning permission or order", "environmental permit",
@@ -187,6 +197,7 @@ def _ask(system: str, user: str, max_tokens: int) -> str:
     _cap()
     if "qwen" not in config.MODEL.lower():
         user = user.replace("\n/no_think", "")          # the thinking switch is a Qwen convention; other models just see noise
+    litellm = _litellm()
     extra = {"api_version": config.MODEL_API_VERSION} if config.MODEL_API_VERSION else {}
     limited = 0
     attempt = 0

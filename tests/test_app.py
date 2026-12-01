@@ -40,8 +40,8 @@ def test_search_asks_an_honoured_radius_then_keeps_only_notices_filed_within_the
     assert client.asked == [5], "3 miles is not a radius the Gazette honours; it must ask for 5 and measure"
     assert client.looked_up == ["2", "3"], "only notices whose feed point is outside the circle need the full record"
     assert 'id="n1"' in page and 'id="n2"' in page and 'id="n3"' not in page
-    assert "Within 3 miles of DY1 1HF" in page
-    assert f"{geo.fmt(NEAR_M, 'mi')} away (DY1 1RY)" in page
+    assert "within 3 miles of DY1 1HF" in page
+    assert f'{geo.fmt(NEAR_M, "mi")}<span class="dist-away"> away</span>' in page and "filed under DY1 1RY" in page
     assert 'http-equiv="refresh"' not in page
 
 
@@ -50,7 +50,7 @@ def test_kilometres_are_converted_and_shown(client):
     assert client.asked == [5]                      # 5 km is 3.1 miles, so the Gazette is asked for 5 miles
     client.get("/search", params={"place": "Dudley", "distance": 3, "unit": "mi"})
     assert client.asked == [5] and client.looked_up == ["2", "3"], "a second distance inside the same Gazette radius reuses the cached feed and the stored points"
-    assert "Within 5 km of DY1 1HF" in page and f"{geo.fmt(NEAR_M, 'km')} away (DY1 1RY)" in page
+    assert "within 5 km of DY1 1HF" in page and f'{geo.fmt(NEAR_M, "km")}<span class="dist-away"> away</span>' in page and "filed under DY1 1RY" in page
     assert '<option value="5" selected>5</option>' in page and '<option value="km" selected>km</option>' in page
 
 
@@ -71,7 +71,7 @@ def test_status_and_card_let_the_page_update_in_place(client):
     card = client.get("/card/1", params={"back": "/search?place=Dudley", "unit": "km", "lat": CENTRE[0], "lon": CENTRE[1]}).text
     assert card.startswith(("\n<article", "<article"))
     assert "No waiting on Priory Road" in card and 'value="/search?place=Dudley"' in card
-    assert f"{geo.fmt(geo.distance_m(*CENTRE, 52.5122, -2.0843), 'km')} away" in card
+    assert f'{geo.fmt(geo.distance_m(*CENTRE, 52.5122, -2.0843), "km")}<span class="dist-away"> away</span>' in card
     assert client.get("/card/999").status_code == 404 and client.get("/card/not-an-id").status_code == 404
 
 
@@ -190,7 +190,7 @@ def test_a_search_that_finds_only_road_orders_offers_a_longer_time(client):
 def test_every_notice_gets_a_kind_and_the_page_filters_by_kind(client):
     page = client.get("/search", params={"place": "Dudley", "distance": 3, "unit": "mi"}).text
     assert 'data-kind="' in page and 'data-kind=""' not in page, "the classifier gives every unread notice a kind"
-    assert 'class="kind"' in page and "Sorted by a small model trained on this service" in page
+    assert 'class="card-band-kind"' in page and "Sorted by a small model trained on this service" in page
 
 
 def test_the_about_page_reports_the_kind_model_and_its_live_agreement(client):

@@ -1,36 +1,51 @@
-{% from "_ui.html" import tag with context %}
-{% macro card(r) %}
-<article class="card" data-group="{{ r.group }}" data-kind="{{ r.kind or '' }}" id="n{{ r.n.id }}">
-  <div class="card-top">
-    <span class="tags">{{ tag(r.group) }}
-    {% if r.kind %}<span class="kind" title="{{ 'From the simple summary' if r.kind_source == 'summary' else 'Sorted by a small model trained on this service\'s summaries' }}">{{ r.kind|capitalize }}</span>{% endif %}</span>
-    <span class="date">Published {{ r.n.published|nice_date }}</span>
+{% from "_ui.html" import tag, icon, glyph with context %}
+{# One notice, as a card with clear sections (01/12/2026, "the different parts of the notices are white on white ...
+   the simple summary ... its the main part"):
+   1. a band in the kind's colour (white text): the kind and the distance;
+   2. the headline;
+   3. THE SIMPLE SUMMARY: the largest text, in its own panel framed in the kind's colour, with a tab "In plain English";
+   4. the key facts, each with an icon;
+   5. the small print (who, which law, when published);
+   6. an action bar on a grey ground, ruled off from the card.
+   Swapped in place by the results page (/card/<id>), which reads .card[data-group][data-kind], h2 and .show-on-map[data-id]. #}
+{% macro card(r) -%}
+{%- set fresh = r.x and not r.x.error -%}
+<article class="card card-{{ r.group }}" data-group="{{ r.group }}" data-kind="{{ r.kind or '' }}" id="n{{ r.n.id }}">
+  <div class="card-band">
+    <span class="card-band-kind">{{ icon(r.group) }}{% if r.kind %}<span title="{{ group_name(r.group) }}. {{ 'From the simple summary' if r.kind_source == 'summary' else 'Sorted by a small model trained on this service\'s summaries' }}">{{ r.kind|capitalize }}</span>{% else %}{{ group_name(r.group) }}{% endif %}</span>
+    {% if r.dist %}<span class="card-dist{% if r.outside %} card-dist-out{% endif %}" title="{% if r.near.postcode %}Measured to {{ r.near.postcode }}, the nearest postcode the notice is filed under{% endif %}{% if r.outside %}; outside your chosen distance{% endif %}">{{ glyph('where') }}{{ r.dist }}<span class="dist-away"> away</span></span>{% endif %}
   </div>
-  <h2>{{ (r.x.what if r.x and r.x.what else r.n.title) }}</h2>
-  <p class="caption">{{ r.n.category }}{% if r.x and r.x.authority %} &middot; {{ r.x.authority }}{% endif %}{% if r.dist %} &middot; {{ r.dist }} away{% if r.near.postcode %} ({{ r.near.postcode }}){% endif %}{% endif %}</p>
-  {% if not r.x %}
-    <p class="reading">Writing a simple summary of this notice&hellip; it will appear here, with the key facts. Meanwhile, how the notice starts:</p>
-    <p class="preview">{{ r.n.text[:420] }}{% if r.n.text|length > 420 %}&hellip;{% endif %}</p>
-  {% elif r.x.error %}
-    <p class="muted">A simple summary could not be written for this notice just now. The notice is shown as published below.</p>
-  {% else %}
-    {% if r.x.summary %}<div class="summary"><p class="summary-label">Simple summary</p><p class="summary-text">{{ r.x.summary|join(' ') }}</p></div>{% endif %}
-    <dl class="facts">
-      {% if r.x.kind %}<dt>What kind</dt><dd>{{ r.x.kind }}</dd>{% endif %}
-      {% if r.x.places %}<dt>Where</dt><dd>{{ r.x.places|join(', ') }}</dd>{% endif %}
-      {% if r.x.starts %}<dt>From</dt><dd>{{ r.x.starts }}</dd>{% endif %}
-      {% if r.x.ends %}<dt>Until</dt><dd>{{ r.x.ends }}</dd>{% endif %}
-      {% if r.x.objection %}<dt>To object or comment</dt><dd>&ldquo;{{ r.x.objection }}&rdquo; <span class="small">(quoted from the notice)</span></dd>{% endif %}
-    </dl>
-  {% endif %}
-  <details><summary>The notice as published</summary><pre class="verbatim">{{ r.n.text }}</pre></details>
+  <div class="card-body">
+    <h2>{{ (r.x.what if r.x and r.x.what else r.n.title) }}</h2>
+    {% if not r.x %}
+      <div class="summary summary-pending">
+        <p class="summary-tab">In plain English</p>
+        <p class="summary-wait">Writing the simple summary now, checked against the notice. It will appear here.</p>
+        <span class="skeleton" aria-hidden="true"><i></i><i></i><i></i></span>
+      </div>
+      <p class="preview"><span class="preview-label">How the notice starts:</span> {{ r.n.text[:300] }}{% if r.n.text|length > 300 %}&hellip;{% endif %}</p>
+    {% elif r.x.error %}
+      <p class="summary-failed">A simple summary could not be written for this notice just now. Open the full text below.</p>
+    {% else %}
+      {% if r.x.summary %}<div class="summary"><p class="summary-tab">In plain English</p><p class="summary-text">{{ r.x.summary|join(' ') }}</p></div>{% endif %}
+      {% if r.x.places or r.x.starts or r.x.ends or r.x.objection %}
+      <dl class="facts">
+        {% if r.x.places %}<div class="fact"><dt>{{ glyph('where') }}Where</dt><dd>{{ r.x.places|join(', ') }}</dd></div>{% endif %}
+        {% if r.x.starts or r.x.ends %}<div class="fact"><dt>{{ glyph('dates') }}When</dt><dd>{% if r.x.starts %}From {{ r.x.starts }}{% endif %}{% if r.x.starts and r.x.ends %}, until {{ r.x.ends }}{% elif r.x.ends %}Until {{ r.x.ends }}{% endif %}</dd></div>{% endif %}
+        {% if r.x.objection %}<div class="fact fact-say"><dt>{{ glyph('say') }}Have your say</dt><dd><q>{{ r.x.objection }}</q> <span class="quoted">quoted from the notice</span></dd></div>{% endif %}
+      </dl>
+      {% endif %}
+    {% endif %}
+    <p class="card-source">{% if r.x and r.x.authority %}{{ r.x.authority }}, {% endif %}{{ r.n.category }}. Published {{ r.n.published|nice_date }}{% if r.near and r.near.postcode %}, filed under {{ r.near.postcode }}{% endif %}.</p>
+  </div>
   <div class="actions">
-    {% if view == 'map' and r.near %}<button type="button" class="show-on-map" data-id="{{ r.n.id }}">Show on map</button>{% endif %}
-    <a href="{{ r.n.url }}" rel="noopener">Read on The Gazette</a>
-    <form class="inline" method="post" action="/feedback"><input type="hidden" name="notice_id" value="{{ r.n.id }}"><input type="hidden" name="back" value="{{ back }}">
-      <span class="small">Was the summary right?</span>
-      <button name="vote" value="up" title="Accurate">Yes {{ r.fb.up }}</button>
-      <button name="vote" value="down" title="Wrong or unclear">No {{ r.fb.down }}</button></form>
+    {% if view == 'map' and r.near %}<button type="button" class="act show-on-map" data-id="{{ r.n.id }}">{{ glyph('map') }}Show on map</button>{% endif %}
+    <a class="act" href="{{ r.n.url }}" rel="noopener" target="_blank">{{ glyph('ext') }}Original notice<span class="visually-hidden"> on The Gazette (opens in a new tab)</span></a>
+    <details class="verbatim-box"><summary class="act">{{ glyph('doc') }}Full text</summary><pre class="verbatim">{{ r.n.text }}</pre></details>
+    {% if fresh %}<form class="inline vote" method="post" action="/feedback"><input type="hidden" name="notice_id" value="{{ r.n.id }}"><input type="hidden" name="back" value="{{ back }}">
+      <span class="vote-q">Summary right?</span>
+      <button name="vote" value="up" title="Accurate">{{ glyph('yes') }}Yes <span class="count">{{ r.fb.up }}</span></button>
+      <button name="vote" value="down" title="Wrong or unclear">{{ glyph('no') }}No <span class="count">{{ r.fb.down }}</span></button></form>{% endif %}
   </div>
 </article>
-{% endmacro %}
+{%- endmacro %}

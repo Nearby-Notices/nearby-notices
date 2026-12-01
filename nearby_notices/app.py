@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
 from datetime import date
 from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import (
     HTMLResponse,
     JSONResponse,
@@ -26,6 +28,8 @@ from fastapi.templating import Jinja2Templates
 
 from . import (
     config,
+    extract,
+    floods,
     food,
     gazette,
     geo,
@@ -45,16 +49,24 @@ ROOT = Path(__file__).resolve().parent.parent
 app = FastAPI(title="Nearby Notices", docs_url=None, redoc_url=None)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 templates = Jinja2Templates(directory=ROOT / "templates")
+# Pages, the food layer's JSON and the stylesheet are text: compressed they travel at about a fifth of the size
+# (the food layer for one search was 256 KB uncompressed).
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 # Searches cost Gazette and model calls; the rest is cheap. Limits per client per minute, with no address kept (see ratelimit.py).
-LIMITS = {"/search": config.SEARCHES_PER_MINUTE, "/feedback": 30, "/food": 20}
+LIMITS = {"/search": config.SEARCHES_PER_MINUTE, "/feedback": 30, "/food": 20, "/floods": 20}
 
 
 @app.middleware("http")
 async def _frame_rule(request: Request, call_next):
-    """Only this site and its GitHub Pages front may show these pages in a frame, so no other site can wrap them."""
+    """Only this site and its GitHub Pages front may show these pages in a frame, so no other site can wrap them.
+    Files under /static are kept by the browser: a file named with ?v= changes its number whenever it changes, so it
+    is kept for a year; the rest (icons) for a day. Without this every page view asked again for every file."""
     response = await call_next(request)
     response.headers["Content-Security-Policy"] = f"frame-ancestors 'self' {config.PAGES_FRONT}"
+    if request.url.path.startswith("/static/") and response.status_code == 200:
+        versioned = "v" in request.query_params
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable" if versioned else "public, max-age=86400"
     return response
 
 
@@ -91,10 +103,20 @@ def _ctx(request: Request, **kw) -> dict:
             "since_choices": config.SINCE_CHOICES, "since": config.DEFAULT_SINCE_DAYS, **kw}
 
 
+def _get_ready() -> None:
+    """Everything slow that the first page does not need: the summary writers, the restart warm-up (database reads on
+    the file share), the model library (about ten seconds to import on half a processor) and the notice-kind model.
+    Run in a thread, so the server answers the first visitor as soon as it is up, instead of after all of this."""
+    for step in (worker.start, worker.warm_up, extract.preload, kinds.info):
+        try:
+            step()
+        except Exception as e:  # noqa: BLE001 each step is retried on first real use; a failure here must not stop the others
+            logging.getLogger("nearby_notices").warning("startup step %s failed: %s", step.__name__, type(e).__name__)
+
+
 @app.on_event("startup")
 def _startup() -> None:
-    worker.start()
-    worker.warm_up()
+    threading.Thread(target=_get_ready, name="get-ready", daemon=True).start()
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -151,6 +173,19 @@ def food_near(lat: float, lon: float, distance: float = 3, unit: str = "mi"):
     except (httpx.HTTPError, ValueError):
         return JSONResponse({"items": [], "error": "The Food Standards Agency is not answering just now."}, status_code=503)
     return {"items": items, "count": len(items)}
+
+
+@app.get("/floods")
+def floods_near(lat: float, lon: float, distance: float = 3, unit: str = "mi", country: str = ""):
+    """Flood alerts and warnings in force around the search point, from the place's own nation's flood warning
+    service (see floods.py), for the banner and the map's outlines. Asked by the page after it has loaded."""
+    if not (49.5 <= lat <= 61.0 and -8.7 <= lon <= 2.0):
+        raise HTTPException(400, "outside the UK")
+    miles = min(geo.to_miles(geo.choose_distance(distance, unit), unit), 15)
+    try:
+        return floods.near(lat, lon, miles, country or None)
+    except (httpx.HTTPError, ValueError, KeyError):
+        return JSONResponse({"items": [], "count": 0, "error": "The flood warning service is not answering just now."}, status_code=503)
 
 
 @app.get("/progress")

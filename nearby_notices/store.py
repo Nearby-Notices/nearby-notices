@@ -29,20 +29,31 @@ CREATE TABLE IF NOT EXISTS kind_checks (at REAL, notice_id TEXT, model_kind TEXT
 """
 
 
+_ready: set[str] = set()     # database files whose tables exist, checked once per process
+
+
 @contextmanager
 def db():
     """A connection in WAL mode with a generous busy timeout: the web requests, the background reader and the MCP
     server all write to this file, and readers must never block on a writer. Keep network and model calls OUTSIDE
     the block; a transaction held across a 30 s model call is how "database is locked" happens."""
+    path = str(config.DB_PATH)
     config.DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    if not os.path.exists(path):
+        _ready.discard(path)            # a new or replaced file needs its tables again
     con = sqlite3.connect(config.DB_PATH, timeout=30)
     con.row_factory = sqlite3.Row
     try:
-        # WAL needs shared memory, which a network file share (Azure Files) cannot give; there, NN_DB_JOURNAL=DELETE.
-        con.execute(f"PRAGMA journal_mode={config.DB_JOURNAL}")
         con.execute("PRAGMA busy_timeout=30000")
-        con.executescript(SCHEMA)
-        _migrate(con)
+        if path not in _ready:
+            # Once per file per process: on the Azure file share every statement is a network round trip, and the
+            # page polls /status every few seconds, so the tables and the tidy-up are not redone on every connection.
+            # WAL needs shared memory, which a network file share (Azure Files) cannot give; there, NN_DB_JOURNAL=DELETE.
+            con.execute(f"PRAGMA journal_mode={config.DB_JOURNAL}")
+            con.executescript(SCHEMA)
+            _migrate(con)
+            con.commit()
+            _ready.add(path)
         yield con
         con.commit()
     finally:
