@@ -14,13 +14,12 @@ minutes per point and distance; area outlines, which rarely change, for a day.
 """
 from __future__ import annotations
 
+import math
+import os
 import re
 import threading
 import time
 import xml.etree.ElementTree as ET
-
-import math
-import os
 
 import httpx
 
@@ -158,7 +157,7 @@ def _sepa_feed(client: httpx.Client) -> list[dict]:
     items = []
     for it in root.findall("./channel/item"):
         title = it.findtext("title") or ""
-        m = re.match(r"\s*An?\s+(SEVERE FLOOD WARNING|FLOOD WARNING|FLOOD ALERT)\s+has been issued for\s+(.+?)\s*$", title, re.I)
+        m = re.match(r"\s*An?\s+(SEVERE FLOOD WARNING|FLOOD WARNING|FLOOD ALERT)\s+has been issued for\s+(.+?)\s*$", title, re.IGNORECASE)
         if m:
             items.append({"kind": m.group(1).upper(), "area": m.group(2), "link": it.findtext("link") or SEPA_PAGE,
                           "text": re.sub(r"\s+", " ", it.findtext("description") or "").strip(), "date": it.findtext("pubDate") or ""})
