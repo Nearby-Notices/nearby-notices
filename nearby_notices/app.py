@@ -57,6 +57,14 @@ app.add_middleware(GZipMiddleware, minimum_size=1000)
 LIMITS = {"/search": config.SEARCHES_PER_MINUTE, "/feedback": 30, "/food": 20, "/floods": 20}
 
 
+FRONT_PAGES = {"/", "/about", "/privacy"}
+# The landing and Privacy pages are also published as plain pages on an always-on host (deploy/build_front.py), so they
+# appear at once while this server wakes. From there, the search bar asks this server how a search is going and nudges it
+# awake; only those two read-only addresses answer that host.
+FRONT_ORIGINS = {"https://nearbynotices.co.uk", "https://www.nearbynotices.co.uk"}
+FRONT_READS = {"/progress", "/health"}
+
+
 @app.middleware("http")
 async def _frame_rule(request: Request, call_next):
     """Only this site and its GitHub Pages front may show these pages in a frame, so no other site can wrap them.
@@ -64,9 +72,17 @@ async def _frame_rule(request: Request, call_next):
     is kept for a year; the rest (icons) for a day. Without this every page view asked again for every file."""
     response = await call_next(request)
     response.headers["Content-Security-Policy"] = f"frame-ancestors 'self' {config.PAGES_FRONT}"
+    origin = request.headers.get("origin", "")
+    if origin in FRONT_ORIGINS and request.url.path in FRONT_READS:
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Vary"] = "Origin"
     if request.url.path.startswith("/static/") and response.status_code == 200:
         versioned = "v" in request.query_params
         response.headers["Cache-Control"] = "public, max-age=31536000, immutable" if versioned else "public, max-age=86400"
+    elif request.url.path in FRONT_PAGES and response.status_code == 200:
+        # The front pages are the same for everyone. A returning visitor's browser shows its own copy at once (for a week)
+        # and fetches a fresh one in the background, which also wakes a server that has gone quiet.
+        response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=604800"
     return response
 
 

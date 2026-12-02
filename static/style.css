@@ -810,3 +810,12 @@ body.results .phase { background: rgba(18, 37, 40, .86) !important; border-top: 
 .cover { align-items: flex-start; }
 .tag-flood { background: #b45309; }
 .tag-flood .icon-waves { width: 1em; height: 1em; margin-right: .35em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+
+/* The search's own progress bar sits on the dark ground (under the landing page's search box, or under the results page's
+   line of choices): light words and a light track, so nothing is dark on dark (found 02/12/2026 in the slow-start test). */
+.progress-search .progress-label { color: #ffffff; }
+.progress-search .progress-note { color: var(--dark-ink-2); }
+.progress-search .progress-track { background: rgba(255, 255, 255, .22); }
+.results-tools + .progress-search { margin: -.3rem 0 1rem; }
+.view-all .results-tools + .progress-search, .view-grouped .results-tools + .progress-search { max-width: 860px; margin-left: auto; margin-right: auto; }
+.progress-search .progress-fill { background-color: #5cc8c2; }

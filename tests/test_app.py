@@ -196,3 +196,21 @@ def test_every_notice_gets_a_kind_and_the_page_filters_by_kind(client):
 def test_the_about_page_reports_the_kind_model_and_its_live_agreement(client):
     page = client.get("/about").text
     assert "Kinds of notice" in page and "held back for testing" in page and "No comparisons yet." in page
+
+
+def test_front_pages_are_kept_by_the_browser_but_results_never_are(client):
+    # a returning visitor sees the front page at once from the browser's copy, while a fresh one (which wakes a quiet
+    # server) is fetched behind it; a search's results are never kept
+    for path in ("/", "/about", "/privacy"):
+        cache = client.get(path).headers.get("cache-control", "")
+        assert "stale-while-revalidate" in cache and "max-age=300" in cache, path
+    page = client.get("/search?place=DY1+1HF&distance=3&unit=mi")
+    assert "stale-while-revalidate" not in page.headers.get("cache-control", "")
+
+
+def test_only_the_always_on_front_may_ask_progress_and_nudge_the_server(client):
+    front = {"Origin": "https://nearbynotices.co.uk"}
+    assert client.get("/health", headers=front).headers.get("access-control-allow-origin") == "https://nearbynotices.co.uk"
+    assert client.get("/progress?place=DY1", headers=front).headers.get("access-control-allow-origin") == "https://nearbynotices.co.uk"
+    assert "access-control-allow-origin" not in client.get("/health", headers={"Origin": "https://example.com"}).headers
+    assert "access-control-allow-origin" not in client.get("/search?place=DY1+1HF", headers=front).headers

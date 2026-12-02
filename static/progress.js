@@ -2,20 +2,22 @@
 // /progress (finding the place, the Gazette's categories, notices fetched, locations checked); this polls it
 // and fills the bar. Without an answer yet it creeps slowly, so the page never looks stuck.
 (function () {
-  var forms = document.querySelectorAll('form[action="/search"]');
+  // On the always-on copy of the front page, NN_APP names the server the search runs on; on the server's own pages it is ''.
+  var APP = window.NN_APP || '';
+  var forms = document.querySelectorAll('form[action$="/search"]');
   if (!forms.length) { return; }
   var timer = null;
 
   function build(form) {
     var box = document.createElement('div');
-    box.className = 'progress';
+    box.className = 'progress progress-search';
     box.setAttribute('role', 'status');
     box.innerHTML =
       '<p class="progress-label" aria-live="polite">Starting the search</p>' +
       '<div class="progress-track" role="progressbar" aria-label="Search progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">' +
       '<span class="progress-fill"></span></div>' +
       '<p class="progress-note">A place searched for the first time takes a little longer: each notice is fetched from The Gazette and its location checked.</p>';
-    (form.closest('.results-head') || form).insertAdjacentElement('afterend', box);
+    (form.closest('.results-head, .results-tools') || form).insertAdjacentElement('afterend', box);   // under the whole line of choices
     box.scrollIntoView({block: 'nearest', behavior: 'smooth'});   // on a phone the bar would otherwise sit below the fold
     return box;
   }
@@ -36,16 +38,27 @@
       if (text) { label.textContent = text; }
     }
     var seen = false;
+    // Until the server's first answer, the bar moves on its own along a slowing curve with the search's ordinary steps,
+    // so a slow first answer (a quiet server taking a moment to answer) reads as the search under way. It stops as soon
+    // as real progress arrives, and never goes past about half way on its own.
+    var STEPS = [[0, 'Starting the search'], [2500, 'Finding the place'], [7000, 'Looking for notices published nearby'],
+                 [15000, 'Reading the notices']];
+    var creep = setInterval(function () {
+      if (seen) { clearInterval(creep); return; }
+      var t = Date.now() - began, words = STEPS[0][1];
+      STEPS.forEach(function (s) { if (t >= s[0]) { words = s[1]; } });
+      show(55 * (1 - Math.exp(-t / 12000)), words);
+    }, 250);
     function poll() {
       // Stop on our own after three minutes, and as soon as the server has finished (the next page is on its way),
       // so a search that never moves on can never leave this asking the server forever.
       if (Date.now() - began > 180000) { label.textContent = 'This is taking longer than usual. Try again in a moment.'; return; }
-      fetch('/progress?place=' + encodeURIComponent(place), {cache: 'no-store'})
+      fetch(APP + '/progress?place=' + encodeURIComponent(place), {cache: 'no-store'})
         .then(function (r) { return r.json(); })
         .then(function (s) {
           if (s.stage) { seen = true; show(s.percent, s.label); }
           else if (seen) { show(100, 'Preparing your results'); return 'finished'; }
-          else { show(Math.min(8, (Date.now() - began) / 400), 'Starting the search'); }
+          // no answer about this search yet: the creep above keeps the bar moving
         })
         .catch(function () {})
         .then(function (state) { if (state !== 'finished') { timer = setTimeout(poll, 600); } });
@@ -61,7 +74,11 @@
     if (!e.persisted) { return; }
     clearTimeout(timer);
     document.querySelectorAll('.progress:not(.progress-reading)').forEach(function (b) { b.remove(); });
-    document.querySelectorAll('form[action="/search"] button[type="submit"]').forEach(function (b) { b.disabled = false; b.textContent = 'Search'; });
+    document.querySelectorAll('form[action$="/search"] button[type="submit"]').forEach(function (b) { b.disabled = false; b.textContent = 'Search'; });
   });
   window.addEventListener('pagehide', function () { clearTimeout(timer); });
+
+  // A front page opened from the browser's own copy (or from a page host that is always on) nudges the server, so a
+  // server that has gone quiet is already waking while the person types a postcode.
+  fetch(APP + '/health', {cache: 'no-store'}).catch(function () {});
 })();
