@@ -819,3 +819,25 @@ body.results .phase { background: rgba(18, 37, 40, .86) !important; border-top: 
 .results-tools + .progress-search { margin: -.3rem 0 1rem; }
 .view-all .results-tools + .progress-search, .view-grouped .results-tools + .progress-search { max-width: 860px; margin-left: auto; margin-right: auto; }
 .progress-search .progress-fill { background-color: #5cc8c2; }
+
+/* The results page's town picture is its own layer, centred and exactly as wide as the page's content column, so it can
+   never drift away from the content on a wide screen (02/12/2026 05:06, a screenshot from a very wide monitor: the
+   picture had been pinned to the window's right edge, far from the content). Its left edge fades out, so where the column
+   is narrower than the picture there is no seam. Checked by static/dev/layout_audit.js at several screen widths. */
+.page-art { display: none; }
+body.results { --art-box: 1040px; background: #122528 !important; position: relative; }
+body.results.view-map { --art-box: 1600px; }
+body.results .page-art { display: block; position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 0;
+  width: min(100%, var(--art-box)); height: 420px; pointer-events: none;
+  background: url("/static/art/results-hero.webp?v=1") right top / auto 420px no-repeat;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 22%); mask-image: linear-gradient(to right, transparent 0, #000 22%); }
+body.results > :not(.page-art) { position: relative; z-index: 1; }
+@media (max-width: 40rem) {
+  body.results .page-art { width: 100%; height: 300px; background-image: url("/static/art/results-hero-1200.webp?v=1");
+    background-size: auto 300px; background-position: 70% top; -webkit-mask-image: none; mask-image: none; }
+}
+/* when the window is wider than the column, the picture's right edge is inside the page, so it fades out there too */
+@media (min-width: 1100px) { body.results.view-all .page-art, body.results.view-grouped .page-art {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 22%, #000 90%, transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 22%, #000 90%, transparent 100%); } }
+@media (min-width: 1660px) { body.results.view-map .page-art {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 22%, #000 92%, transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 22%, #000 92%, transparent 100%); } }
