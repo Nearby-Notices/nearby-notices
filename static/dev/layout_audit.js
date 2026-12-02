@@ -4,8 +4,8 @@
      fetch('/static/dev/layout_audit.js').then(r => r.text()).then(t => (0, eval)(t))
    Checks:
    1. NO SIDEWAYS SCROLL: nothing is wider than the window.
-   2. ART STAYS WITH THE CONTENT: the decorative pictures (.page-art on results, .brand-stage on the landing page) lie
-      inside the content column (within 2 px), never pinned to the window's edge beyond it.
+   2. ART STAYS WITH THE CONTENT: the decorative pictures (.page-art, .header-art, .page-banner-art, .brand-stage) lie
+      inside the content column (within 2 px), and NO element wider than the column carries a picture (url background).
    3. IMAGES ARE NOT CUT OR STRETCHED: every visible <img> keeps its own shape (within 2%) and sits inside the window.
    Returns {fails: [...], width}. Not loaded by any page. */
 (function () {
@@ -16,7 +16,22 @@
   }
   // the content column: the first .wrap inside the page's main area or banner
   const column = box(document.querySelector('.search-bar .wrap, main .wrap, .brand-band .wrap, .wrap'));
-  [['.page-art', 'results picture'], ['.brand-stage', 'landing picture']].forEach(function (pair) {
+  // 2b. ANY picture set on a strip wider than the content column is pinned to the window and drifts on a wide screen
+  //     (02/12/2026: About's header scene and banner town did this, and a list of known pictures missed them).
+  const head = box(document.querySelector('header.site .wrap'));
+  if (head) {
+    document.querySelectorAll('body *').forEach(function (el) {
+      const cs = getComputedStyle(el);
+      if (!/url\(/.test(cs.backgroundImage) || cs.display === 'none' || el.closest('.leaflet-container')) { return; }
+      const r = box(el);
+      if (r.width < 4 || r.height < 4) { return; }
+      if (r.left < head.left - 24 || r.right > head.right + 24) {
+        fails.push({check: 'picture on a full-width strip', el: el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.split(' ').join('.') : ''),
+                    box: [Math.round(r.left), Math.round(r.right)], column: [Math.round(head.left), Math.round(head.right)]});
+      }
+    });
+  }
+  [['.page-art', 'results picture'], ['.brand-stage', 'landing picture'], ['.header-art', 'header picture'], ['.page-banner-art', 'banner picture']].forEach(function (pair) {
     const el = document.querySelector(pair[0]);
     if (!el || getComputedStyle(el).display === 'none' || !column) { return; }
     const r = box(el);

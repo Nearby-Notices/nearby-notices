@@ -841,3 +841,31 @@ body.results > :not(.page-art) { position: relative; z-index: 1; }
   -webkit-mask-image: linear-gradient(to right, transparent 0, #000 22%, #000 90%, transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 22%, #000 90%, transparent 100%); } }
 @media (min-width: 1660px) { body.results.view-map .page-art {
   -webkit-mask-image: linear-gradient(to right, transparent 0, #000 22%, #000 92%, transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 22%, #000 92%, transparent 100%); } }
+
+/* About and Privacy (02/12/2026 05:24: "the https://app.nearbynotices.co.uk/about also has the same issue"): the header scene
+   and the light banner's town were backgrounds of full-width strips pinned to the window's right edge, so on a wide screen
+   they drifted away from the content. Each is now its own layer, centred and as wide as the content column, faded where
+   it ends inside the page. The strips keep their plain colour. layout_audit.js now flags any picture on a full-width strip. */
+.header-art { display: none; }
+body:not(.home):not(.results) header.site { background: #122528 !important; }
+body:not(.home):not(.results) header.site::before { display: none; }
+body:not(.home):not(.results) .header-art { display: block; position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%);
+  width: min(100%, 1040px); z-index: 0; pointer-events: none;
+  background: url("/static/art/header-scene-v2.webp?v=2") right center / cover no-repeat;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 35%); mask-image: linear-gradient(to right, transparent 0, #000 35%); }
+header.site .wrap { position: relative; z-index: 1; }
+.page-banner { position: relative; overflow: hidden; background: #e1eceb !important; }
+.page-banner-art { position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%); width: min(100%, 1040px); pointer-events: none;
+  background: url("/static/art/hero-1100.webp") no-repeat right 0 top 18% / auto 190%;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 30%); mask-image: linear-gradient(to right, transparent 0, #000 30%); }
+@media (min-width: 1100px) {
+  body:not(.home):not(.results) .header-art, .page-banner-art {
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 35%, #000 90%, transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 35%, #000 90%, transparent 100%); }
+}
+@media (max-width: 40rem) {
+  body:not(.home):not(.results) .header-art { width: 100%; -webkit-mask-image: none; mask-image: none;
+    background: linear-gradient(rgba(18, 37, 40, .55), rgba(18, 37, 40, .55)), url("/static/art/header-scene-v2-1200.webp?v=2") 85% center / cover no-repeat; }
+  .page-banner-art { width: 100%; background-size: auto 260%; background-position: 70% center; -webkit-mask-image: none; mask-image: none; }
+}
+/* the light banner strip now carries no picture itself, so it needs its own edge against the white page (3:1 or more) */
+.page-banner { border-bottom: 1px solid var(--edge); }
