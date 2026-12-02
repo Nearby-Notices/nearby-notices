@@ -12,7 +12,10 @@ import httpx
 
 from . import config, counter, extract, gazette, geo, groups, kinds, places, store
 
-MAX_POINT_FETCHES = 40     # linked-data lookups per search, nearest first, so one search can never hammer the Gazette
+MAX_POINT_FETCHES = 200    # linked-data lookups per search, nearest first, so one search can never hammer the Gazette.
+                           # Was 40 until 02/12/2026: an Inverness past-year search needed 45, and all 45 were inside the
+                           # distance, so 5 real notices were left out. Each lookup is kept with its notice for good, so a
+                           # notice is only ever looked up once; the six-at-a-time pace (gazette.PARALLEL) is unchanged.
 TOLERANCE = 1.02           # measured distance may exceed the asked distance by 2% plus 50 m before a notice is dropped
 SHORT_WORDS = 60           # a feed entry shorter than this is a summary; its full text is fetched before it is read
 
