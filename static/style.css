@@ -869,3 +869,22 @@ header.site .wrap { position: relative; z-index: 1; }
 }
 /* the light banner strip now carries no picture itself, so it needs its own edge against the white page (3:1 or more) */
 .page-banner { border-bottom: 1px solid var(--edge); }
+
+/* About and Privacy (02/12/2026 06:21: "remove this [banner], take the picture zoom and blow it up and make it the
+   background to the about, check the privacy for the same"). The banner is gone. The town, enlarged and washed toward the
+   dark frame (static/art/info-backdrop.webp, made by the plan's art/make_info_backdrop.py), fills the window behind the
+   page and stays put while the text scrolls; it is centred and scaled to cover the window, so it cannot drift on any
+   screen. The text sits on a white panel with a clear edge. */
+body.info { background: #122528; }
+body.info .page-art { display: block; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background: #122528 url("/static/art/info-backdrop.webp?v=1") center center / cover no-repeat; }
+body.info > :not(.page-art) { position: relative; z-index: 1; }
+body.info main { background: transparent; }
+body.info .page { padding-top: 2.4rem; padding-bottom: 3rem; }
+body.info .prose { background: #ffffff; border: 1px solid var(--edge); border-radius: 12px; padding: 2rem 2.4rem 1.4rem;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .35); max-width: 50em; }
+@media (max-width: 40rem) {
+  body.info .page-art { background-image: url("/static/art/info-backdrop-1200.webp?v=1"); }
+  body.info .page { padding-top: 1.2rem; padding-bottom: 1.6rem; }
+  body.info .prose { padding: 1.3rem 1.1rem 1rem; }
+}

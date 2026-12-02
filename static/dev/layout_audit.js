@@ -23,6 +23,8 @@
     document.querySelectorAll('body *').forEach(function (el) {
       const cs = getComputedStyle(el);
       if (!/url\(/.test(cs.backgroundImage) || cs.display === 'none' || el.closest('.leaflet-container')) { return; }
+      // a window-filling backdrop is allowed: fixed to the window, centred and scaled to cover it, so it cannot drift
+      if (cs.position === 'fixed' && cs.backgroundSize === 'cover' && cs.backgroundPosition === '50% 50%') { return; }
       const r = box(el);
       if (r.width < 4 || r.height < 4) { return; }
       if (r.left < head.left - 24 || r.right > head.right + 24) {
@@ -34,6 +36,8 @@
   [['.page-art', 'results picture'], ['.brand-stage', 'landing picture'], ['.header-art', 'header picture'], ['.page-banner-art', 'banner picture']].forEach(function (pair) {
     const el = document.querySelector(pair[0]);
     if (!el || getComputedStyle(el).display === 'none' || !column) { return; }
+    const ecs = getComputedStyle(el);
+    if (ecs.position === 'fixed' && ecs.backgroundSize === 'cover' && ecs.backgroundPosition === '50% 50%') { return; }   // a centred window backdrop
     const r = box(el);
     const left = Math.max(0, column.left), right = Math.min(W, column.right);
     // the landing picture may use the whole window on narrow screens, but never more than the window
